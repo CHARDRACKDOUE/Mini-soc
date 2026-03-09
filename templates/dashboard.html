@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini SOC — Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #050a0f;
+      --panel: #0a1520;
+      --border: #0d4a6e;
+      --accent: #00d4ff;
+      --accent2: #00ff88;
+      --danger: #ff3c3c;
+      --warn: #ffaa00;
+      --text: #c8e6f0;
+      --muted: #4a7a8a;
+      --font-mono: 'Share Tech Mono', monospace;
+      --font-ui: 'Rajdhani', sans-serif;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 212, 255, 0.015) 2px,
+        rgba(0, 212, 255, 0.015) 4px
+      );
+      pointer-events: none;
+      z-index: 1000;
+    }
+
+    /* Grid background */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── HEADER ─── */
+    header {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 32px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(0,30,50,0.9) 0%, transparent 100%);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 36px; height: 36px;
+      border: 2px solid var(--accent);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 0 12px rgba(0,212,255,0.4);
+      animation: pulse-border 2s infinite;
+    }
+
+    @keyframes pulse-border {
+      0%, 100% { box-shadow: 0 0 12px rgba(0,212,255,0.4); }
+      50% { box-shadow: 0 0 24px rgba(0,212,255,0.8); }
+    }
+
+    .logo-text {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    .logo-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 2px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .status-live {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--accent2);
+    }
+
+    .dot-live {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent2);
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    .clock {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--accent);
+      letter-spacing: 2px;
+    }
+
+    /* ─── LAYOUT ─── */
+    .main {
+      position: relative;
+      z-index: 10;
+      padding: 24px 32px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: auto auto auto;
+      gap: 16px;
+    }
+
+    /* ─── KPI CARDS ─── */
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s;
+    }
+
+    .kpi::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    .kpi.danger::before { background: var(--danger); }
+    .kpi.warn::before { background: var(--warn); }
+    .kpi.safe::before { background: var(--accent2); }
+
+    .kpi-label {
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 36px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--accent);
+    }
+
+    .kpi.danger .kpi-value { color: var(--danger); }
+    .kpi.warn .kpi-value { color: var(--warn); }
+    .kpi.safe .kpi-value { color: var(--accent2); }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .kpi-icon {
+      position: absolute;
+      right: 16px; top: 16px;
+      font-size: 28px;
+      opacity: 0.15;
+    }
+
+    /* ─── PANELS ─── */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(0,212,255,0.03);
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .panel-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: rgba(0,212,255,0.1);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+
+    .panel-badge.danger {
+      background: rgba(255,60,60,0.1);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .panel-body { padding: 16px 20px; }
+
+    /* ─── ALERTS TABLE ─── */
+    .alerts-panel {
+      grid-column: span 2;
+    }
+
+    .alert-row {
+      display: grid;
+      grid-template-columns: 80px 1fr 100px 80px;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(13,74,110,0.4);
+      font-size: 13px;
+      align-items: center;
+      animation: fadeIn 0.4s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateX(-10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .alert-row:last-child { border-bottom: none; }
+
+    .alert-time {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .alert-msg { color: var(--text); }
+
+    .alert-ip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-align: center;
+    }
+
+    .badge-danger { background: rgba(255,60,60,0.15); color: var(--danger); border: 1px solid rgba(255,60,60,0.3); }
+    .badge-warn { background: rgba(255,170,0,0.15); color: var(--warn); border: 1px solid rgba(255,170,0,0.3); }
+    .badge-safe { background: rgba(0,255,136,0.15); color: var(--accent2); border: 1px solid rgba(0,255,136,0.3); }
+    .badge-info { background: rgba(0,212,255,0.15); color: var(--accent); border: 1px solid rgba(0,212,255,0.3); }
+
+    /* ─── IPs CONNECTÉES ─── */
+    .ip-panel { grid-column: span 1; }
+
+    .ip-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(13,74,110,0.4);
+      font-size: 13px;
+    }
+
+    .ip-row:last-child { border-bottom: none; }
+
+    .ip-addr {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--accent);
+    }
+
+    .ip-host { color: var(--muted); font-size: 12px; }
+
+    /* ─── CVE PANEL ─── */
+    .cve-panel { grid-column: span 1; }
+
+    .cve-row {
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(13,74,110,0.4);
+    }
+
+    .cve-row:last-child { border-bottom: none; }
+
+    .cve-id {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--warn);
+      margin-bottom: 4px;
+    }
+
+    .cve-desc {
+      font-size: 12px;
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    .cve-score {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      margin-top: 4px;
+    }
+
+    /* ─── LOG TERMINAL ─── */
+    .log-panel { grid-column: span 2; }
+
+    .terminal {
+      background: #020a0f;
+      border-radius: 4px;
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      height: 200px;
+      overflow-y: auto;
+      line-height: 1.8;
+    }
+
+    .terminal::-webkit-scrollbar { width: 4px; }
+    .terminal::-webkit-scrollbar-track { background: transparent; }
+    .terminal::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .log-line { display: flex; gap: 12px; }
+    .log-ts { color: var(--muted); min-width: 80px; }
+    .log-lvl-info { color: var(--accent); }
+    .log-lvl-warn { color: var(--warn); }
+    .log-lvl-crit { color: var(--danger); }
+    .log-text { color: #7ab8cc; }
+
+    /* ─── BACKUP PANEL ─── */
+    .backup-panel { grid-column: span 2; }
+
+    .backup-row {
+      display: grid;
+      grid-template-columns: 1fr 120px 80px 100px;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(13,74,110,0.4);
+      font-size: 13px;
+      align-items: center;
+    }
+
+    .backup-row:last-child { border-bottom: none; }
+    .backup-name { color: var(--text); }
+    .backup-size { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+    .backup-date { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+
+    /* ─── CHART BAR ─── */
+    .chart-panel { grid-column: span 2; }
+
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      height: 80px;
+      padding: 0 4px;
+    }
+
+    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+    .bar {
+      width: 100%;
+      border-radius: 3px 3px 0 0;
+      background: linear-gradient(180deg, var(--accent) 0%, rgba(0,212,255,0.3) 100%);
+      transition: height 0.6s cubic-bezier(0.34,1.56,0.64,1);
+      position: relative;
+    }
+
+    .bar.danger-bar {
+      background: linear-gradient(180deg, var(--danger) 0%, rgba(255,60,60,0.3) 100%);
+    }
+
+    .bar-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--muted);
+    }
+
+    /* ─── NETWORK MAP ─── */
+    .network-panel { grid-column: span 2; }
+
+    .network-visual {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      padding: 20px 0;
+      position: relative;
+    }
+
+    .node {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 2;
+    }
+
+    .node-circle {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      border: 2px solid var(--accent);
+      background: rgba(0,212,255,0.08);
+      box-shadow: 0 0 16px rgba(0,212,255,0.3);
+    }
+
+    .node-circle.warn-node {
+      border-color: var(--warn);
+      background: rgba(255,170,0,0.08);
+      box-shadow: 0 0 16px rgba(255,170,0,0.3);
+    }
+
+    .node-circle.danger-node {
+      border-color: var(--danger);
+      background: rgba(255,60,60,0.08);
+      box-shadow: 0 0 16px rgba(255,60,60,0.3);
+    }
+
+    .node-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .connector {
+      flex: 1;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), rgba(0,212,255,0.2));
+      position: relative;
+      z-index: 1;
+      max-width: 60px;
+    }
+
+    .connector.warn-conn {
+      background: linear-gradient(90deg, var(--warn), rgba(255,170,0,0.2));
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛡️</div>
+    <div>
+      <div class="logo-text">Mini SOC</div>
+      <div class="logo-sub">Security Operations Center v1.0</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-live">
+      <div class="dot-live"></div>
+      SURVEILLANCE ACTIVE
+    </div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<!-- MAIN GRID -->
+<div class="main">
+
+  <!-- KPI CARDS -->
+  <div class="kpi danger">
+    <div class="kpi-icon">⚠️</div>
+    <div class="kpi-label">Alertes critiques</div>
+    <div class="kpi-value" id="kpi-alerts">3</div>
+    <div class="kpi-sub">↑ 2 depuis 1h</div>
+  </div>
+
+  <div class="kpi warn">
+    <div class="kpi-icon">🌐</div>
+    <div class="kpi-label">IPs connectées</div>
+    <div class="kpi-value" id="kpi-ips">12</div>
+    <div class="kpi-sub">4 inconnues</div>
+  </div>
+
+  <div class="kpi safe">
+    <div class="kpi-icon">💾</div>
+    <div class="kpi-label">Sauvegardes</div>
+    <div class="kpi-value" id="kpi-backups">7</div>
+    <div class="kpi-sub">Dernière : 03:00</div>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi-icon">🔍</div>
+    <div class="kpi-label">CVE détectées</div>
+    <div class="kpi-value" id="kpi-cve">24</div>
+    <div class="kpi-sub">Score max : 9.8</div>
+  </div>
+
+  <!-- ALERTES -->
+  <div class="panel alerts-panel">
+    <div class="panel-header">
+      <span class="panel-title">🚨 Alertes Réseau</span>
+      <span class="panel-badge danger" id="alert-count">3 CRITIQUES</span>
+    </div>
+    <div class="panel-body" id="alerts-body">
+      <div class="alert-row">
+        <span class="alert-time">14:32:01</span>
+        <span class="alert-msg">Scan de ports détecté (nmap)</span>
+        <span class="alert-ip">192.168.31.45</span>
+        <span class="badge badge-danger">CRITIQUE</span>
+      </div>
+      <div class="alert-row">
+        <span class="alert-time">14:28:44</span>
+        <span class="alert-msg">Tentative brute-force SSH</span>
+        <span class="alert-ip">10.0.2.88</span>
+        <span class="badge badge-danger">CRITIQUE</span>
+      </div>
+      <div class="alert-row">
+        <span class="alert-time">14:15:12</span>
+        <span class="alert-msg">Connexion port inhabituel :8443</span>
+        <span class="alert-ip">192.168.31.7</span>
+        <span class="badge badge-warn">MOYEN</span>
+      </div>
+      <div class="alert-row">
+        <span class="alert-time">13:58:30</span>
+        <span class="alert-msg">Nouveau hôte détecté sur le réseau</span>
+        <span class="alert-ip">192.168.31.99</span>
+        <span class="badge badge-info">INFO</span>
+      </div>
+      <div class="alert-row">
+        <span class="alert-time">13:45:00</span>
+        <span class="alert-msg">Requête DNS suspecte vers domaine inconnu</span>
+        <span class="alert-ip">192.168.31.3</span>
+        <span class="badge badge-warn">MOYEN</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- IPs -->
+  <div class="panel ip-panel">
+    <div class="panel-header">
+      <span class="panel-title">🌐 IPs Actives</span>
+      <span class="panel-badge">12 HÔTES</span>
+    </div>
+    <div class="panel-body">
+      <div class="ip-row">
+        <div><div class="ip-addr">192.168.31.1</div><div class="ip-host">Gateway</div></div>
+        <span class="badge badge-safe">OK</span>
+      </div>
+      <div class="ip-row">
+        <div><div class="ip-addr">192.168.31.3</div><div class="ip-host">SOC Server</div></div>
+        <span class="badge badge-safe">OK</span>
+      </div>
+      <div class="ip-row">
+        <div><div class="ip-addr">192.168.31.7</div><div class="ip-host">Inconnu</div></div>
+        <span class="badge badge-warn">SUSPECT</span>
+      </div>
+      <div class="ip-row">
+        <div><div class="ip-addr">192.168.31.45</div><div class="ip-host">Inconnu</div></div>
+        <span class="badge badge-danger">BLOQUÉ</span>
+      </div>
+      <div class="ip-row">
+        <div><div class="ip-addr">10.0.2.88</div><div class="ip-host">Externe</div></div>
+        <span class="badge badge-danger">BLOQUÉ</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CVE -->
+  <div class="panel cve-panel">
+    <div class="panel-header">
+      <span class="panel-title">🔍 Veille CVE</span>
+      <span class="panel-badge">LIVE</span>
+    </div>
+    <div class="panel-body">
+      <div class="cve-row">
+        <div class="cve-id">CVE-2026-1234</div>
+        <div class="cve-desc">RCE critique dans OpenSSH 9.x</div>
+        <div class="cve-score" style="color:var(--danger)">Score CVSS : 9.8 🔴</div>
+      </div>
+      <div class="cve-row">
+        <div class="cve-id">CVE-2026-0891</div>
+        <div class="cve-desc">Élévation de privilèges Linux Kernel</div>
+        <div class="cve-score" style="color:var(--warn)">Score CVSS : 7.2 🟠</div>
+      </div>
+      <div class="cve-row">
+        <div class="cve-id">CVE-2025-9987</div>
+        <div class="cve-desc">XSS persistant Apache 2.4.x</div>
+        <div class="cve-score" style="color:var(--warn)">Score CVSS : 6.5 🟡</div>
+      </div>
+      <div class="cve-row">
+        <div class="cve-id">CVE-2025-8821</div>
+        <div class="cve-desc">Fuite mémoire nginx &lt; 1.25.3</div>
+        <div class="cve-score" style="color:var(--accent)">Score CVSS : 4.3 🔵</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TERMINAL LOG -->
+  <div class="panel log-panel">
+    <div class="panel-header">
+      <span class="panel-title">⌨️ Journal Système</span>
+      <span class="panel-badge">AUTO-REFRESH</span>
+    </div>
+    <div class="panel-body">
+      <div class="terminal" id="terminal">
+        <div class="log-line"><span class="log-ts">14:32:01</span><span class="log-lvl-crit">[CRIT]</span><span class="log-text">Port scan detected from 192.168.31.45 — ports 22,80,443,8080</span></div>
+        <div class="log-line"><span class="log-ts">14:30:15</span><span class="log-lvl-warn">[WARN]</span><span class="log-text">Unusual traffic spike on eth0 — 2.4 MB/s</span></div>
+        <div class="log-line"><span class="log-ts">14:28:44</span><span class="log-lvl-crit">[CRIT]</span><span class="log-text">SSH brute-force from 10.0.2.88 — 142 attempts blocked</span></div>
+        <div class="log-line"><span class="log-ts">14:25:00</span><span class="log-lvl-info">[INFO]</span><span class="log-text">Backup job started — target: /var/logs/soc_backup_20260305.tar.gz</span></div>
+        <div class="log-line"><span class="log-ts">14:20:33</span><span class="log-lvl-info">[INFO]</span><span class="log-text">New host discovered: 192.168.31.99 (MAC: aa:bb:cc:dd:ee:ff)</span></div>
+        <div class="log-line"><span class="log-ts">14:15:12</span><span class="log-lvl-warn">[WARN]</span><span class="log-text">Connection on non-standard port 8443 from 192.168.31.7</span></div>
+        <div class="log-line"><span class="log-ts">14:10:00</span><span class="log-lvl-info">[INFO]</span><span class="log-text">CVE feed updated — 3 new vulnerabilities indexed</span></div>
+        <div class="log-line"><span class="log-ts">14:05:21</span><span class="log-lvl-info">[INFO]</span><span class="log-text">System health check OK — CPU 23% MEM 41% DISK 67%</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BACKUPS -->
+  <div class="panel backup-panel">
+    <div class="panel-header">
+      <span class="panel-title">💾 Sauvegardes Automatiques</span>
+      <span class="panel-badge">7 FICHIERS</span>
+    </div>
+    <div class="panel-body">
+      <div class="backup-row">
+        <span class="backup-name">soc_backup_20260305.tar.gz</span>
+        <span class="backup-size">4.2 MB</span>
+        <span class="backup-date">Auj. 03:00</span>
+        <span class="badge badge-safe">✓ OK</span>
+      </div>
+      <div class="backup-row">
+        <span class="backup-name">soc_backup_20260304.tar.gz</span>
+        <span class="backup-size">3.8 MB</span>
+        <span class="backup-date">Hier 03:00</span>
+        <span class="badge badge-safe">✓ OK</span>
+      </div>
+      <div class="backup-row">
+        <span class="backup-name">soc_backup_20260303.tar.gz</span>
+        <span class="backup-size">5.1 MB</span>
+        <span class="backup-date">03/03 03:00</span>
+        <span class="badge badge-safe">✓ OK</span>
+      </div>
+      <div class="backup-row">
+        <span class="backup-name">soc_backup_20260302.tar.gz</span>
+        <span class="backup-size">3.2 MB</span>
+        <span class="backup-date">02/03 03:00</span>
+        <span class="badge badge-warn">⚠ PARTIEL</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACTIVITÉ BAR CHART -->
+  <div class="panel chart-panel">
+    <div class="panel-header">
+      <span class="panel-title">📊 Activité réseau (24h)</span>
+      <span class="panel-badge">PAQUETS/H</span>
+    </div>
+    <div class="panel-body">
+      <div class="bar-chart" id="bar-chart"></div>
+    </div>
+  </div>
+
+  <!-- TOPOLOGY -->
+  <div class="panel network-panel">
+    <div class="panel-header">
+      <span class="panel-title">🗺️ Topologie Réseau</span>
+      <span class="panel-badge">LOCAL</span>
+    </div>
+    <div class="panel-body">
+      <div class="network-visual">
+        <div class="node">
+          <div class="node-circle">🌍</div>
+          <div class="node-label">Internet</div>
+        </div>
+        <div class="connector warn-conn"></div>
+        <div class="node">
+          <div class="node-circle">📡</div>
+          <div class="node-label">Routeur<br>.31.1</div>
+        </div>
+        <div class="connector"></div>
+        <div class="node">
+          <div class="node-circle">🛡️</div>
+          <div class="node-label">SOC Server<br>.31.3</div>
+        </div>
+        <div class="connector"></div>
+        <div class="node">
+          <div class="node-circle warn-node">💻</div>
+          <div class="node-label">Hôte suspect<br>.31.7</div>
+        </div>
+        <div class="connector warn-conn"></div>
+        <div class="node">
+          <div class="node-circle danger-node">☠️</div>
+          <div class="node-label">Attaquant<br>.31.45</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ─── HORLOGE ───
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent =
+      now.toTimeString().slice(0,8);
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ─── BAR CHART ───
+  const hours = ['00','02','04','06','08','10','12','14','16','18','20','22'];
+  const values = [12,8,5,3,7,18,32,45,38,29,22,15];
+  const maxVal = Math.max(...values);
+  const chart = document.getElementById('bar-chart');
+  hours.forEach((h, i) => {
+    const pct = (values[i] / maxVal) * 70;
+    const isDanger = values[i] > 35;
+    chart.innerHTML += `
+      <div class="bar-col">
+        <div class="bar ${isDanger ? 'danger-bar' : ''}" style="height:${pct}px"></div>
+        <div class="bar-label">${h}h</div>
+      </div>`;
+  });
+
+  // ─── SIMULATION LIVE LOG ───
+  const logs = [
+    { lvl: 'info', text: 'Heartbeat OK — all services running' },
+    { lvl: 'warn', text: 'High memory usage on process flask (78%)' },
+    { lvl: 'info', text: 'CVE database sync completed — 24 entries' },
+    { lvl: 'crit', text: 'New port scan attempt from 192.168.31.45' },
+    { lvl: 'info', text: 'Backup integrity check passed' },
+    { lvl: 'warn', text: 'Failed login attempt: user=admin from .31.99' },
+  ];
+  let logIdx = 0;
+  setInterval(() => {
+    const terminal = document.getElementById('terminal');
+    const log = logs[logIdx % logs.length];
+    const now = new Date().toTimeString().slice(0,8);
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    line.innerHTML = `<span class="log-ts">${now}</span><span class="log-lvl-${log.lvl}">[${log.lvl.toUpperCase()}]</span><span class="log-text">${log.text}</span>`;
+    terminal.appendChild(line);
+    terminal.scrollTop = terminal.scrollHeight;
+    logIdx++;
+  }, 4000);
+
+  // ─── SIMULATION KPI ───
+  setInterval(() => {
+    const el = document.getElementById('kpi-ips');
+    el.textContent = 10 + Math.floor(Math.random() * 5);
+  }, 7000);
+</script>
+
+</body>
+</html>
